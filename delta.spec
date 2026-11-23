@@ -1,5 +1,5 @@
 Name:           delta
-Version:        0.21.2
+Version:        0.22.0
 Release:        1%{?dist}
 Summary:        A syntax-highlighting pager for git, diff, and grep output
 URL:            https://github.com/dandavison/delta
@@ -47,6 +47,7 @@ $HOME/.cargo/bin/cargo test --release
 /usr/bin/%{name}
 
 %changelog
+* Mon Nov 23 2026 - Danie de Jager - 0.22.0-1
 * Fri Nov 20 2026 - Danie de Jager - 0.21.2-1
 * Thu Nov 19 2026 - Danie de Jager - 0.21.1-1
 * Mon Oct 05 2026 - Danie de Jager - 0.20.1-1
