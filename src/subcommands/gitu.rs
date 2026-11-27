@@ -1,5 +1,5 @@
-//! `delta --tui` (alias `--gitu`): gitu, an interactive git client and pager,
-//! with delta as its renderer.
+//! `delta tui`: gitu, an interactive git client and pager, with delta as its
+//! renderer. `delta --tui` and `delta --gitu`, as delta 0.22.0 ran it, still do.
 
 use std::ffi::OsString;
 use std::sync::Arc;
@@ -19,12 +19,12 @@ const ABOUT: &str = "An interactive git client and pager, with delta as its rend
 Based on gitu by altsem (https://github.com/altsem/gitu), a git client inspired \
 by Magit, embedded via the delta-gitu fork (https://github.com/dandavison/gitu).";
 
-/// Where delta's own options go, for a user who gave them to `delta --tui`.
-const DELTA_OPTIONS_GO_IN_GIT_CONFIG: &str = "delta's own options cannot be given with --tui. \
+/// Where delta's own options go, for a user who gave them to `delta tui`.
+const DELTA_OPTIONS_GO_IN_GIT_CONFIG: &str = "delta's own options cannot be given with delta tui. \
 Set them in git config's [delta] section, or turn delta features on and off in the TUI with S, L and H.";
 
-/// Run gitu with `args`, which start after `--tui` or `--gitu`, returning the
-/// exit code.
+/// Run gitu with `args`, which start after `tui`, `--tui` or `--gitu`,
+/// returning the exit code.
 pub fn main(args: impl IntoIterator<Item = OsString>) -> i32 {
     let args = match parse(args) {
         Ok(args) => args,
@@ -56,10 +56,10 @@ pub fn has_agent_instructions() -> bool {
 
 fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Args, clap::Error> {
     let matches = Args::command()
-        .name("delta --tui")
-        .bin_name("delta --tui")
+        .name("delta tui")
+        .bin_name("delta tui")
         .about(ABOUT)
-        .try_get_matches_from(std::iter::once("delta --tui".into()).chain(args))?;
+        .try_get_matches_from(std::iter::once("delta tui".into()).chain(args))?;
     Args::from_arg_matches(&matches)
 }
 
@@ -81,12 +81,20 @@ pub fn misplaced_tui(args: impl IntoIterator<Item = OsString>) -> Option<String>
     if args.next().is_some_and(|arg| is_tui(&arg)) {
         return None;
     }
-    args.any(|arg| is_tui(&arg)).then(|| {
-        format!("--tui must be delta's first argument, as in `delta --tui`. {DELTA_OPTIONS_GO_IN_GIT_CONFIG}")
+    args.any(|arg| is_tui_option(&arg)).then(|| {
+        format!("To run the TUI, tui must be delta's first argument, as in `delta tui`. {DELTA_OPTIONS_GO_IN_GIT_CONFIG}")
     })
 }
 
+/// Whether `arg`, as delta's first argument, runs the TUI: `tui`, as `git` and
+/// `rg` run those programs, or `--tui`, or its alias `--gitu`.
 pub fn is_tui(arg: &OsString) -> bool {
+    arg == "tui" || is_tui_option(arg)
+}
+
+/// Whether `arg` is `--tui` or its alias `--gitu`, which delta would take as one
+/// of its own options anywhere but first.
+fn is_tui_option(arg: &OsString) -> bool {
     arg == "--tui" || arg == "--gitu"
 }
 
@@ -311,6 +319,27 @@ mod tests {
         let message = error_message(&err);
         assert!(message.contains("'--side-by-side'"), "{}", message);
         assert!(message.contains("[delta]"), "{}", message);
+    }
+
+    /// `delta tui` is `delta --tui`, as `delta git` and `delta rg` run git and rg: as delta's first
+    /// argument only, so that a file named tui after another is a file to diff.
+    #[test]
+    fn test_tui_as_the_first_argument_is_the_tui() {
+        assert!(is_tui(&"tui".into()));
+        // As delta 0.22.0 ran it.
+        assert!(is_tui(&"--tui".into()));
+        assert!(is_tui(&"--gitu".into()));
+        assert_eq!(misplaced_tui(os_args(&["delta", "tui"])), None);
+        assert_eq!(misplaced_tui(os_args(&["delta", "a", "tui"])), None);
+    }
+
+    #[test]
+    fn test_the_tuis_help_says_delta_tui() {
+        let help = parse(os_args(&["--help"]))
+            .unwrap_err()
+            .render()
+            .to_string();
+        assert!(help.contains("Usage: delta tui"), "{help}");
     }
 
     #[test]
