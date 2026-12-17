@@ -138,6 +138,9 @@ pub struct Opt {
         value_name = "REGEX"
     )]
     /// Regular expression used to identify the commit line when parsing git output.
+    ///
+    /// `delta tui` takes the commit from what a group named `commit` matched, or else from the word
+    /// after the match.
     pub commit_regex: String,
 
     #[arg(long = "commit-style", default_value = "raw", value_name = "STYLE")]
@@ -308,8 +311,6 @@ pub struct Opt {
     /// Style string for the file section.
     ///
     /// See STYLES section. The style 'omit' can be used to remove the file section from the output.
-    /// The special attribute 'diffstat' makes delta tui head each file with its `git diff --stat`
-    /// row; delta itself ignores it.
     pub file_style: String,
 
     #[arg(long = "file-transformation", value_name = "SED_CMD")]
