@@ -28,8 +28,6 @@ use std::ffi::{OsStr, OsString};
 use std::io::{self, BufRead, Cursor, ErrorKind, IsTerminal, Write};
 use std::process::{self, Command, Stdio};
 
-use bytelines::ByteLinesReader;
-
 use crate::cli::Call;
 use crate::config::delta_unreachable;
 use crate::delta::delta;
@@ -64,6 +62,15 @@ fn main() -> std::io::Result<()> {
         .is_some_and(|arg| subcommands::gitu::is_tui(&arg))
     {
         process::exit(subcommands::gitu::main(std::env::args_os().skip(2)));
+    }
+    // `delta` typed alone in a git repository opens the TUI's status screen. With input piped to it,
+    // or outside a git repository, it is the plain renderer, as always.
+    #[cfg(feature = "gitu")]
+    if std::env::args_os().len() == 1
+        && io::stdin().is_terminal()
+        && git2::Repository::open_from_env().is_ok()
+    {
+        process::exit(subcommands::gitu::main(std::iter::empty()));
     }
     #[cfg(feature = "gitu")]
     if let Some(message) = subcommands::gitu::misplaced_tui(std::env::args_os()) {
@@ -188,7 +195,7 @@ pub fn run_app(
     }
 
     // Build the diff command or open the input file before spawning the pager so errors
-    // (e.g. missing file, directory, broken symlinks, or invalid --diff-args) exit immediately
+    // (e.g. missing file, directory, broken symlinks, invalid --diff-args, or no input) exit immediately
     // without opening an empty pager.
     let action = match call {
         Call::Cat(_, cat_args) => RunAction::Cat(cat_args),
@@ -213,7 +220,18 @@ pub fn run_app(
             }
         }
         Call::SubCommand(_, subcmd) => RunAction::SubCommand(subcmd),
-        Call::Delta(_) => RunAction::Stdin,
+        Call::Delta(_) => {
+            if io::stdin().is_terminal() {
+                eprintln!(
+                    "\
+                        To use delta you should normally be in a git repo, or pipe some input to it. \
+                        See https://github.com/dandavison/delta#get-started. \
+                        You can also use `delta cat`, or `delta rgi`, or diff two files: `delta file_A file_B`."
+                );
+                return Ok(config.error_exit_code);
+            }
+            RunAction::Stdin
+        }
         Call::Help(_) | Call::Version(_) => delta_unreachable("handled earlier"),
     };
 
@@ -250,7 +268,7 @@ pub fn run_app(
             };
         }
         RunAction::File(reader) => {
-            let res = delta(reader.byte_lines(), &mut writer, &config);
+            let res = delta(reader, &mut writer, &config);
             if let Err(error) = res {
                 match error.kind() {
                     ErrorKind::BrokenPipe => return Ok(0),
@@ -269,17 +287,7 @@ pub fn run_app(
     if subcmd.is_none() {
         // Default delta run: read input from stdin, write to stdout or pager (pager started already^).
 
-        if io::stdin().is_terminal() {
-            eprintln!(
-                "\
-                    The main way to use delta is to configure it as the pager for git: \
-                    see https://github.com/dandavison/delta#get-started. \
-                    You can also use delta to diff two files: `delta file_A file_B`."
-            );
-            return Ok(config.error_exit_code);
-        }
-
-        let res = delta(io::stdin().lock().byte_lines(), &mut writer, &config);
+        let res = delta(io::stdin().lock(), &mut writer, &config);
 
         if let Err(error) = res {
             match error.kind() {
@@ -325,7 +333,7 @@ pub fn run_app(
             .unwrap_or_else(|| panic!("Failed to open stdout"));
         let cmd_stdout_buf = io::BufReader::new(cmd_stdout);
 
-        let res = delta(cmd_stdout_buf.byte_lines(), &mut writer, &config);
+        let res = delta(cmd_stdout_buf, &mut writer, &config);
 
         if let Err(error) = res {
             let _ = cmd.wait(); // for clippy::zombie_processes
