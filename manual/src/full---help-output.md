@@ -2,7 +2,9 @@
 
 ```txt
 A viewer for git and diff output. `delta tui` (experimental), or `delta`
-alone in a git repository, runs it in interactive mode.
+alone in a git repository, runs it in interactive mode. For a coding agent to
+tell you what delta can do, and set it up and configure it, give it the
+output of `delta --agent-instructions`.
 
 Usage: delta [OPTIONS] [MINUS_FILE] [PLUS_FILE]
 
@@ -20,6 +22,15 @@ Arguments:
           files
 
 Options:
+      --agent-instructions
+          Print instructions for a coding agent on helping you use delta and
+          delta tui.
+
+          They say what delta and delta tui can do, how to set them up and
+          configure them, and how to review code with you in delta tui. They
+          are a skill: markdown with YAML front matter, which can be saved as
+          a SKILL.md. Same as `delta tui --agent-instructions`.
+
       --blame-code-style <STYLE>
           Style string for the code section of a git blame line.
 
@@ -32,8 +43,9 @@ Options:
       --blame-format <FMT>
           Format string for git blame commit metadata.
 
-          Available placeholders are "{timestamp}", "{author}", and
-          "{commit}".
+          Available placeholders are "{timestamp}", "{author}", "{initials}",
+          and "{commit}". "{initials}" is the first character of each word in
+          the author name, e.g. "JD" for "John Doe".
 
           [default: "{timestamp:<15} {author:<15.14} {commit:<8}"]
 
@@ -116,8 +128,17 @@ Options:
 
           [default: raw]
 
+      --compact-headers
+          Skip the extra blank line before file and hunk headers.
+
+          This leaves blank lines from the input unchanged.
+
       --dark
           Use default colors appropriate for a dark terminal background.
+
+          Without --dark or --light, delta asks the terminal for its
+          background color (see --detect-dark-light). Settings in a [delta
+          "dark"] git config section apply when delta uses dark colors.
 
           For more control, see the style options and --syntax-theme.
 
@@ -135,6 +156,11 @@ Options:
           its colors.
 
           Ignored if either `--dark` or `--light` is specified.
+
+          If delta does not query the terminal, or gets no answer, it uses
+          dark colors, or light ones if --syntax-theme is a light theme.
+          Programs that run delta in their own terminal, such as lazygit, may
+          not answer; use --dark or --light there.
 
           Querying the terminal for its colors requires "exclusive" access
           since delta reads/writes from the terminal and enables/disables raw
@@ -317,22 +343,6 @@ Options:
 
           See STYLES section.
 
-      --rgi-preview-window <SPEC>
-          `fzf --preview-window` specification for `delta rgi`
-
-      --rgi-editor <EDITOR>
-          Editor opened on Enter in `delta rgi`
-
-      --rgi-alt-editor <EDITOR>
-          Editor opened on Alt+Enter in `delta rgi`
-
-      --rgi-fzf-opts <OPTS>
-          Extra `fzf` options appended after `rgi`'s defaults in `delta rgi`
-
-      --rgi-preview-raw
-          Show raw syntax-highlighted markdown in `delta rgi` previews
-          instead of rendering it
-
       --grep-match-line-style <STYLE>
           Style string for matching lines of grep output.
 
@@ -469,6 +479,10 @@ Options:
 
       --light
           Use default colors appropriate for a light terminal background.
+
+          Without --dark or --light, delta asks the terminal for its
+          background color (see --detect-dark-light). Settings in a [delta
+          "light"] git config section apply when delta uses light colors.
 
           For more control, see the style options and --syntax-theme.
 
